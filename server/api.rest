@@ -1,42 +1,50 @@
-### Create new user
-# GET  http://localhost:5000/api/countries
-# Content-Type: application/json
-
 ###
 
-# GET  http://localhost:5000/api/categories/6981fe7ed188377ff3917b6c
-# Content-Type: application/json
-
-###
-
-# GET http://localhost:5000/api/users
-# Content-Type: application/json
-
-### 
-
+# POST /register - Create new user (public endpoint)
 POST http://localhost:5000/api/auth/register
 Content-Type: application/json
 
 {
-  "name": "aly",
-  "email": "aly1@gmail.com",
-  "password": "aA123456",
-  "number": "432235234",
-  "role":"admin",
-  "images": [
-  ],
-  "permissions": [
-    "manage_users",
-    "manage_clients"
-  ]
+    "name": "Admin User",
+    "email": "a3@gmail.com",
+    "number": "1234567890",
+    "password": "aA123456",
+    "role": "admin"
 }
 
 ###
+
+# POST /login - Login and get token
 POST http://localhost:5000/api/auth/login
 Content-Type: application/json
 
 {
-  "email": "aly1@gmail.com",
-  "password": "aA123456"
+    "email": "ac2@gmail.com",
+    "password": "aA123456"
 }
-  
+
+###
+
+# GET /users - Get all users (requires Authorization header)
+GET http://localhost:5000/api/users
+Authorization: Bearer <paste_token_here>
+ 
+
+###
+
+DELETE http://localhost:5000/api/auth/6a18d2ab52205204d24f748c
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhMThkNzc5Zjk0YzUzNTQ2ZWQwNzk2MyIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTc4MDAxMzk5NCwiZXhwIjoxNzgwNjE4Nzk0fQ.idS7j_7xVqCdGgSkviBYI0UEfwucanAyTf1hqpUbGFc
+
+
+###
+
+# add bus
+POST http://localhost:5000/api/buses
+Authorization: Bearer eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpZCI6IjZhMThkNzc5Zjk0YzUzNTQ2ZWQwNzk2MyIsInJvbGUiOiJhZG1pbiIsImlhdCI6MTc4MDI5MDUwMSwiZXhwIjoxNzgwODk1MzAxfQ.DWGJbvqK5ryyH75_dKeXXHEjFmpM82V1NlpB604XmBw
+Content-Type: application/json
+
+{
+    "plateNumber": "ABC-1234",
+    "capacity": 50,
+    "status": "active"
+}

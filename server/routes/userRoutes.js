@@ -1,206 +1,35 @@
 const express = require("express");
-const User = require("../models/Users");
-
-
+const userController = require("../controllers/user.controller");
 const authMiddleware = require("../middlewares/authMiddleware");
-const authorize = require("../middlewares/authorize");
-const { isOwnerOrAdmin } = require("../utils/permission");
-const PERMISSIONS = require("../config/permissions");
+const authorize = require("../middlewares/authorizeMiddleware");
 
 const router = express.Router();
 
 // Apply authMiddleware to all routes logically belonging to users
 router.use(authMiddleware);
 
-/**
- * GET /users
- * Get all users
- */
-router.get("/", authorize(PERMISSIONS.MANAGE_USERS), async (req, res, next) => {
-  try {
-    const users = await User.find().select("-password");
-    res.json(users);
-  } catch (err) {
-    next(err);
-  }
-}); 
-// http://localhost:5000/api/users/clients
-router.get("/clients", authorize(PERMISSIONS.MANAGE_CLIENTS), async (req, res, next) => {
-  try {
-    const users = await User.find({ role: "user" }).select("-password");
-    console.log("Fetched clients:", users);
-    res.json(users);
-  } catch (err) {
-    next(err);
-  }
-});
+// GET /users - Get all users
+router.get("/", userController.getUsers);
 
+// GET /users/admins - Get all admins
+router.get("/admins", userController.getAdmins);
 
-/**
- * GET /users/:id
- * Get specific user. Allowed for the user themselves or admin with MANAGE_USERS permission.
- */
-router.get("/:id", async (req, res, next) => {
-  try {
-    const user = await User.findById(req.params.id).select("-password");
-    if (!user) return res.status(404).json({ error: "User not found" });
+// GET /users/:id - Get specific user
+router.get("/:id", userController.getUser);
 
-    if (!isOwnerOrAdmin(req.user, user._id)) {
-      return res
-        .status(403)
-        .json({
-          error: "Forbidden: You don't have permission to view this user",
-        });
-    }
+// POST /users - Create new user (Admin only)
+router.post("/", authorize("admin"), userController.addUser);
 
-    res.json({ user });
-  } catch (err) {
-    next(err);
-  }
-});
+// PUT /users/:id/admin - Admin full update
+router.put("/:id/admin", authorize("admin"), userController.adminUpdate);
 
-/**
- * POST /users
- * Create new user. Admin with MANAGE_USERS can create heads, admins, etc.
- */
-router.post(
-  "/",
-  authorize(PERMISSIONS.MANAGE_USERS),
-  async (req, res, next) => {
-    try {
-      const { name, email, password, number, role, permissions, clientInfo } =
-        req.body;
+// PUT /users/:id - Update profile
+router.put("/:id", userController.updateProfile);
 
-      // Check if user exists
-      const existingUser = await User.findOne({ email });
-      if (existingUser)
-        return res.status(400).json({ error: "Email already in use" });
+// DELETE /users/:id - Delete user
+router.delete("/:id", authorize("admin"), userController.deleteUser);
 
-      const newUser = new User({
-        name,
-        email,
-        password,
-        number,
-        role: role || "user",
-        permissions: permissions || [],
-        clientInfo,
-      });
-
-      await newUser.save();
-
-      // Convert to object and obscure password
-      const userObj = newUser.toObject();
-      delete userObj.password;
-
-      res.status(201).json(userObj);
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-
-
-/**
- * PUT /users/:id/admin
- * Admin full update - can edit everything including role, permissions, etc.
- */
-router.put(
-  "/:id/admin",
-  authorize(PERMISSIONS.MANAGE_USERS),
-  async (req, res, next) => {
-    try {
-      const {
-        name,
-        email,
-        number,
-        role,
-        permissions,
-        clientInfo,
-        workStatus,
-        inTeam,
-        roleInTeam,
-      } = req.body;
-
-      const user = await User.findById(req.params.id);
-      if (!user) return res.status(404).json({ error: "User not found" });
-
-      // Update all fields
-      if (name !== undefined) user.name = name;
-      if (email !== undefined) user.email = email;
-      if (number !== undefined) user.number = number;
-      if (role !== undefined) user.role = role;
-      if (permissions !== undefined) user.permissions = permissions;
-      if (clientInfo !== undefined) user.clientInfo = clientInfo;
-      if (workStatus !== undefined) user.workStatus = workStatus;
-      if (inTeam !== undefined) user.inTeam = inTeam;
-      if (roleInTeam !== undefined) user.roleInTeam = roleInTeam;
-
-      await user.save();
-
-      const userObj = user.toObject();
-      delete userObj.password;
-
-      res.json({ user: userObj, message: "User updated successfully" });
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-/**
- * PUT /users/:id
- * Update an existing user. Requires MANAGE_USERS permission.
- */
-router.put(
-  "/:id",
-  authorize(PERMISSIONS.MANAGE_USERS),
-  async (req, res, next) => {
-    try {
-      const { name, email, number, role, permissions, clientInfo, workStatus } =
-        req.body;
-
-      const user = await User.findById(req.params.id);
-      if (!user) return res.status(404).json({ error: "User not found" });
-
-      // Update fields
-      if (name !== undefined) user.name = name;
-      if (email !== undefined) user.email = email;
-      if (number !== undefined) user.number = number;
-      if (role !== undefined) user.role = role;
-      if (permissions !== undefined) user.permissions = permissions;
-      if (clientInfo !== undefined) user.clientInfo = clientInfo;
-      if (workStatus !== undefined) user.workStatus = workStatus;
-
-      await user.save();
-
-      const userObj = user.toObject();
-      delete userObj.password;
-
-      res.json(userObj);
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-
-/**
- * DELETE /users/:id
- * Delete user. Requires MANAGE_USERS.
- */
-router.delete(
-  "/:id",
-  authorize(PERMISSIONS.MANAGE_USERS),
-  async (req, res, next) => {
-    try {
-      const user = await User.findByIdAndDelete(req.params.id);
-      if (!user) return res.status(404).json({ error: "User not found" });
-      res.json({ message: "User deleted successfully" });
-    } catch (err) {
-      next(err);
-    }
-  },
-);
-
-
-
+//change status PUT /users/:id/status - Change user status
+router.put("/:id/status", authorize("admin"), userController.changeStatus);
 
 module.exports = router;

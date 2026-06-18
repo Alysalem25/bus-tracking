@@ -1,174 +1,83 @@
-/**
- * PRODUCTION-READY SECURITY ARCHITECTURE
- * Pearl Travel Backend - Express.js + MongoDB + JWT
- * 
- * Security Features:
- * - Helmet.js for HTTP headers protection
- * - CORS properly configured
- * - JWT-based authentication with 7-day expiry
- * - Role-based access control (RBAC)
- * - Input validation and sanitization
- * - Password hashing with bcrypt
- * - Centralized error handling (no stack leaks)
- * - Protected routes for admin operations
- */
-// const authRoutes = require("./routes/auth");
-
 const express = require("express");
-const mongoose = require("mongoose");
-const helmet = require("helmet");
-const cors = require("cors");
-const path = require("path"); 
+const { createServer } = require("http");
+const { Server } = require("socket.io");
 require("dotenv").config();
-// app.use("/auth", authRoutes);
-
+const connectDb = require("./config/db");
+const corsOptionsDelegate = require("./config/corsOptions");
+const cors = require("cors");
 const app = express();
+const httpServer = createServer(app);
 
-// ============================================
-// 🔐 SECURITY MIDDLEWARE
-// ============================================
 
-// Helmet.js - Set security HTTP headers
-// Protects against XSS, Clickjacking, MIME-type sniffing, etc.
-app.use(helmet());
-
-// Parse JSON request bodies
-app.use(express.json({ limit: "10mb" }));
-
-const allowedOrigins = ["http://localhost:3000"];
-
-app.use(cors({
-  origin: function (origin, callback) {
-    // Allow requests with no origin (like mobile apps or curl requests)
-    if (!origin || allowedOrigins.indexOf(origin) !== -1 ) {
-      callback(null, true);
-    } else {
-      callback(new Error('Not allowed by CORS'));
-    }
-  },
-  credentials: true,
-  methods: ["GET", "POST", "PUT", "DELETE"],
-  allowedHeaders: ["Content-Type", "Authorization"]
-}));
-
-// Serve uploaded images statically
-// Images are public resources
-// 
-app.use(
-  "/uploads",
-  express.static("/app/uploads", {
-    setHeaders: (res) => {
-      res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
-    },
-  })
-);
-
-// ============================================
-// 📦 ROUTES IMPORTS
-// ============================================
-
-const authRoutes = require("./routes/authRoutes");
 const userRoutes = require("./routes/userRoutes");
-const logsRoutes = require('./routes/logsRoutes');
+const authRoutes = require("./routes/authRoutes");
+const studentRoutes = require("./routes/studentRouter");
+const driverRoutes = require("./routes/driverRouter");
+const busRoutes = require("./routes/bus.routes");
 
 
+// CORS configuration for Express
+app.use(cors(corsOptionsDelegate));
 
-// ============================================
-// 🗄️ DATABASE CONNECTION 
-// ============================================
-
-mongoose
-  .connect(process.env.MONGO_URI)
-  .then(() => console.log("✓ MongoDB Connected"))
-  .catch(err => {
-    console.error("✗ MongoDB Connection Error:", err.message);
-    process.exit(1);
-  });
-
-// ============================================
-// 🏥 HEALTH CHECK ROUTES
-// ============================================
-
-/**
- * Basic health check endpoint
- * Used by Docker healthcheck and load balancers
-*/
-app.get("/health", (req, res) => {
-  res.status(200).json({
-    status: "healthy",
-    timestamp: new Date().toISOString(),
-    uptime: process.uptime()
-  });
+// CORS configuration for Express
+app.use((req, res, next) => {
+  res.header("Access-Control-Allow-Origin", "http://localhost:3000");
+  res.header("Access-Control-Allow-Methods", "GET, POST, PUT, DELETE, OPTIONS");
+//   res.header("Access-Control-Allow-Headers", "Content-Type, Authorization");
+  res.header("Access-Control-Allow-Credentials", "true");
+  if (req.method === "OPTIONS") {
+    return res.sendStatus(200);
+  }
+  next();
 });
 
-/**
- * Database health check endpoint
- * Returns database connection status
-*/
-app.get("/health/db", (req, res) => {
-  const mongoState = mongoose.connection.readyState;
-  const states = {
-    0: "disconnected",
-    1: "connected",
-    2: "connecting",
-    3: "disconnecting"
-  };
-  const isHealthy = mongoState === 1;
-  res.status(isHealthy ? 200 : 503).json({
-    status: isHealthy ? "healthy" : "unhealthy",
-    database: states[mongoState],
-    timestamp: new Date().toISOString()
-  });
-});
+app.use(express.json());
+app.use(express.urlencoded({ extended: true }));
 
-// ============================================
-// 📡 API ROUTES
-// ============================================
-
-/**
- * Authentication Routes
- * POST   /api/auth/register  - Register new user
- * POST   /api/auth/login     - Login and get JWT
- * GET    /api/auth/me        - Get current user (protected)
- */
+// Mount routes
 app.use("/api/auth", authRoutes);
 app.use("/api/users", userRoutes);
-app.use("/api/logs", logsRoutes);
+app.use("/api/students", studentRoutes);
+app.use("/api/drivers", driverRoutes);
+app.use("/api/buses", busRoutes);
+// Global error handler
 
-// ============================================
-// 📊 STATS ENDPOINT (PUBLIC)
-// ============================================
-
-
-
-
-// ============================================
-// ❌ ERROR HANDLING
-// ============================================
-
-const { errorHandler, notFoundHandler } = require("./middlewares/errorHandler");
-
-// 404 handler - must be before error handler
-app.use(notFoundHandler);
-
-// Centralized error handler - must be last
-app.use(errorHandler);
-
-// ============================================ 
-// 🚀 SERVER START
-// ============================================
-
-const PORT = process.env.PORT || 5000;
-
-app.listen(PORT, () => {
-  console.log(`
-╔════════════════════════════════════════╗
-║   Backend                              ║
-║  🔐 Security-Hardened Architecture      ║
-║  Port: ${PORT}                            ║
-║  Env: ${process.env.NODE_ENV || "development"}               ║
-╚════════════════════════════════════════╝
-  `);
+// Socket.io configuration with CORS
+const io = new Server(httpServer, { 
+  cors: {
+    origin: "http://localhost:3000",
+    methods: ["GET", "POST"],
+    allowedHeaders: ["Content-Type", "Authorization"],
+    credentials: true
+  }
 });
 
-module.exports = app;
+// Socket.io connection handler
+io.on("connection", (socket) => {
+  console.log("Socket connected:", socket.id);
+  socket.emit("message", "hello from socket");
+  
+  socket.on("message2", (message2) => {
+    console.log("Received message from client:", message2);
+  });
+
+  socket.on("disconnect", () => {
+    console.log("Socket disconnected:", socket.id);
+  });
+});
+
+// Start server and connect to database
+const PORT = 5000;
+async function startServer() {
+  try {
+    await connectDb();
+    httpServer.listen(PORT, () => {
+      console.log(`Server is listening on port ${PORT}`);
+    });
+  } catch (error) {
+    console.error("Failed to start server:", error);
+    process.exit(1);
+  }
+}
+
+startServer(); 

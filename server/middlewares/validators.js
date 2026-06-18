@@ -44,8 +44,8 @@ const validateRegister = [
 
   body("role")
     .optional()
-    .isIn(["admin", "user", "head"])
-    .withMessage("Role must be 'admin' or 'user'"),
+    .isIn(["admin", "student", "driver"])
+    .withMessage("Role unavilable"),
 ];
 
 // Login validation
@@ -63,109 +63,7 @@ const validateLogin = [
     .withMessage("Password must be at least 8 characters"),
 ];
 
-// Category creation validation
-const validateCategory = [
-  body("nameEn")
-    .trim()
-    .notEmpty()
-    .withMessage("English name is required")
-    .isLength({ min: 2, max: 100 })
-    .withMessage("Name must be 2-100 characters"),
 
-  body("nameAr")
-    .trim()
-    .notEmpty()
-    .withMessage("Arabic name is required")
-    .isLength({ min: 2, max: 100 })
-    .withMessage("Name must be 2-100 characters"),
-
-  body("type")
-    .isIn(["Incoming", "Outgoing", "Domestic", "Educational", "Corporate"])
-    .withMessage("Invalid category type"),
-
-  body("descriptionEn")
-    .trim()
-    .optional()
-    .isLength({ max: 1000 })
-    .withMessage("Description too long"),
-
-  body("descriptionAr")
-    .trim()
-    .optional()
-    .isLength({ max: 1000 })
-    .withMessage("Description too long"),
-
-  body("country")
-    .optional()
-    .isIn(["Egypt", "Albania"])
-    .withMessage("Invalid country"),
-
-  body("isActive")
-    .optional()
-    .isBoolean()
-    .withMessage("isActive must be boolean"),
-];
-
-// Visa application validation
-const validateVisa = [
-  body("fullName")
-    .trim()
-    .notEmpty()
-    .withMessage("Full name is required")
-    .isLength({ min: 2, max: 100 })
-    .withMessage("Full name must be 2-100 characters"),
-
-  body("email")
-    .trim()
-    .normalizeEmail()
-    .isEmail()
-    .withMessage("Email must be valid"),
-
-  body("phone")
-    .trim()
-    .notEmpty()
-    .withMessage("Phone number is required")
-    .matches(/^[0-9+\-\s()]+$/)
-    .withMessage("Phone number is invalid")
-    .isLength({ min: 10 })
-    .withMessage("Phone must be at least 10 digits"),
-
-  body("destination").trim().notEmpty().withMessage("Destination is required"),
-
-  // .isIn(['Egypt', 'Albania']).withMessage("Invalid destination"),
-
-  body("otherCountries")
-    .optional()
-    .trim()
-    .isLength({ max: 500 })
-    .withMessage("Other countries text too long"),
-
-  body("hasTraveledAbroad")
-    .optional()
-    .isBoolean()
-    .withMessage("hasTraveledAbroad must be boolean"),
-
-  body("visitedCountries")
-    .optional()
-    .trim()
-    .isLength({ max: 1000 })
-    .withMessage("Visited countries text too long"),
-];
-
-// const validateProgram = [
-//   body("title")
-//     .trim()
-//     .notEmpty()
-//     .withMessage("Title is required")
-//     .isLength({ min: 5, max: 200 })
-//     .withMessage("Title must be 5-200 characters"),
-// ];
-/**
- * Validation Error Handler
- * Centralized error response for validation failures
- *
- * Usage: app.post('/register', validateRegister, handleValidationErrors, controller)
- */
 const handleValidationErrors = (req, res, next) => {
   const errors = validationResult(req);
 
@@ -236,7 +134,5 @@ const handleValidationErrors = (req, res, next) => {
 module.exports = {
   validateRegister,
   validateLogin,
-  validateCategory,
-  validateVisa,
   handleValidationErrors,
 };
